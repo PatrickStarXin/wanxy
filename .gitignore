@@ -1,12 +1,42 @@
-/node_modules
-/oh_modules
-/local.properties
-/.idea
-**/build
-/.hvigor
-.cxx
+# --- 依赖与构建产物 ---
+/node_modules/
+/oh_modules/
+**/build/
+/.hvigor/
+.cxx/
+
+# --- IDE 与编辑器 ---
+# DevEco Studio / IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# VSCode（如果你或团队成员可能使用）
+.vscode/
+
+# --- 本地配置文件 ---
+local.properties
+local.properties.*
+
+# --- 工具与缓存 ---
 /.clangd
 /.clang-format
 /.clang-tidy
-**/.test
 /.appanalyzer
+**/.test
+*.log
+*.tmp
+*.temp
+
+# --- 操作系统生成文件 ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- 可选：日志与报告 ---
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
