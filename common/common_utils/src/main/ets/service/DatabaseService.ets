@@ -9,18 +9,20 @@ import {
   InsertSpecificationOption,
   InsertSpecificationTheme, SpecificationOption, SpecificationTheme } from "../viewmodel/Specifications";
 import { data } from "@kit.TelephonyKit";
+import { OrderItem, OrderList, safeConvertToOrderStatus } from "../viewmodel/OrdersViewModel";
 
 const DB_NAME = 'food.db';
 const TAG = '数据库';
 
 // 定义 Category 接口
 export interface Category {
-  id: number;
+  id: number | null;
   category: string;
 }
 
 export  class DatabaseService {
   static  objectiveRDB ?: relationalStore.RdbStore;
+  private static isInitialized: boolean = false;
 
   private static instance: DatabaseService = new DatabaseService();
 
@@ -29,7 +31,7 @@ export  class DatabaseService {
   }
 
   // 1. 获取RdbStore实例，创建数据表并初始化数据表
-   async createObjectiveRDB(context: Context): Promise<void> {
+  async createObjectiveRDB(context: Context): Promise<void> {
     const STORE_CONFIG: relationalStore.StoreConfig = {
       name: DB_NAME,
       securityLevel: relationalStore.SecurityLevel.S1,
@@ -62,7 +64,113 @@ export  class DatabaseService {
       });
     });
   }
-/*
+
+  // 初始化数据库前先开启外键支持
+  async enableForeignKeys(): Promise<void> {
+    return DatabaseService.objectiveRDB?.execute(SqlConstants.ENABLE_FOREIGN_KEY_SUPPORT)
+      .then(() => {
+        hilog.info(0x0000, TAG, '已启用外键约束');
+      })
+      .catch((err: BusinessError) => {
+        hilog.error(0x0000, TAG, `启用外键失败: ${err.code} - ${err.message}`);
+      })
+  }
+
+  // 5. 初始化数据库（在应用启动时调用）
+   async initDatabase(): Promise<void> {
+     if (DatabaseService.isInitialized) {
+       return;
+     }
+
+    try {
+      // 开启外键
+      await this.enableForeignKeys();
+      // 创建所有表
+      await this.createAllTable();
+
+      // 创建所有索引（建议在表创建后立即创建）
+      await this.createAllIndex();
+
+      // 创建所有触发器
+      await this.createAllTriggers();
+
+      DatabaseService.isInitialized = true;
+      hilog.info(0x0000, TAG, '数据库初始化完成');
+    } catch (error) {
+      hilog.error(0x0000, TAG, `数据库初始化失败: ${JSON.stringify(error)}`);
+    }
+  }
+
+  // 集中创建表
+   async createAllTable(): Promise<void> {
+    try {
+      await this.createFoodInfoTable();
+      await this.createFoodCategoryTable();
+      await this.createOrdersTable();
+      await this.commonCreateTable(SqlConstants.CREATE_USERS_CONSUMER_SQL);
+      await this.commonCreateTable(SqlConstants.CREATE_ORDERS_TABLE_SQL);
+      await this.commonCreateTable(SqlConstants.CREATE_ORDERS_ITEM_TABLE_SQL);
+      await this.commonCreateTable(SqlConstants.CREATE_SPECIFICATION_THEMES);
+      await this.commonCreateTable(SqlConstants.CREATE_SPECIFICATION_OPTIONS);
+      await this.commonCreateTable(SqlConstants.CREATE_FOOD_SPECIFICATIONS);
+    } catch (err) {
+      hilog.error(0x0000, TAG, `创建表失败: ${JSON.stringify(err)}`);
+    }
+  }
+
+  // 集中创建索引
+  async createAllIndex(): Promise<void> {
+
+   // 批量创建索引（使用事务提高性能）
+    await this.executeInTransaction(async () => {
+      for (const indexSql of SqlConstants.CREATE_ORDER_INDEXES) {
+        await DatabaseService.objectiveRDB?.execute(indexSql);
+      }
+    });
+  }
+  // 在事务中执行
+  // 事务的原子性，要么全部成功要么全部失败要么全部撤销
+  private async executeInTransaction(callback: () => Promise<void>): Promise<void> {
+    try {
+      DatabaseService.objectiveRDB?.beginTransaction();
+      await callback();
+      DatabaseService.objectiveRDB?.commit();
+    } catch (error) {
+      DatabaseService.objectiveRDB?.rollBack();
+    }
+  }
+
+  async createAllTriggers(): Promise<void> {
+    const triggerSql = [
+      `CREATE TRIGGER IF NOT EXISTS update_orders_timestamp
+       AFTER UPDATE ON orders
+       BEGIN
+         UPDATE orders SET updated_at = (strftime('%s', 'now')) WHERE id = NEW.id;
+       END;`,
+
+      `CREATE TRIGGER IF NOT EXISTS update_order_total_amount
+       AFTER INSERT ON order_items
+       BEGIN
+         UPDATE orders
+         SET total_amount = (
+           SELECT SUM(quantity * price)
+           FROM order_items
+           WHERE order_id = NEW.order_id
+         )
+         WHERE id = NEW.order_id;
+       END;`
+    ];
+
+    for (const sql of triggerSql) {
+      try {
+        await DatabaseService.objectiveRDB?.execute(sql);
+      } catch (error) {
+        hilog.error(0x0000, TAG, `创建触发器失败: ${error.message}`);
+      }
+    }
+  }
+
+
   // 在DatabaseService中添加清理方法
   async clearAndReinitSpecificationData(): Promise<void> {
     if (!DatabaseService.objectiveRDB) {
@@ -70,10 +178,17 @@ export  class DatabaseService {
     }
 
     try {
-      // 删除现有数据
-      await DatabaseService.objectiveRDB.executeSql('DELETE FROM SPECIFICATION_OPTIONS');
-      await DatabaseService.objectiveRDB.executeSql('DELETE FROM SPECIFICATION_THEMES');
 
+      await DatabaseService.objectiveRDB.executeSql('DROP TABLE IF EXISTS FOOD_SPECIFICATIONS');
+      await DatabaseService.objectiveRDB.executeSql('DROP TABLE IF EXISTS SPECIFICATION_OPTIONS');
+      await DatabaseService.objectiveRDB.executeSql('DROP TABLE IF EXISTS SPECIFICATION_THEMES');
+
+      await this.createAllTable();
+
+      // 删除现有数据
+      /*     await DatabaseService.objectiveRDB.executeSql('DELETE FROM SPECIFICATION_OPTIONS');
+           await DatabaseService.objectiveRDB.executeSql('DELETE FROM SPECIFICATION_THEMES');
+     */
       hilog.info(0x0000, TAG, '已清理规格主题和选项数据');
 
       // 重新初始化
@@ -84,10 +199,9 @@ export  class DatabaseService {
       hilog.error(0x0000, TAG, `清理和重新初始化数据失败: ${err}`);
     }
   }
-*/
 
   // 建表
-   async createFoodInfoTable(): Promise<void> {
+  async createFoodInfoTable(): Promise<void> {
     return DatabaseService.objectiveRDB?.execute(SqlConstants.CREATE_FOOD_INFO_TABLE_SQL)
       .then(() => {
         hilog.info(0x0000, TAG, '创建FOOD_INFO表成功');
@@ -97,7 +211,7 @@ export  class DatabaseService {
       })
   }
 
-   async createFoodCategoryTable(): Promise<void> {
+  async createFoodCategoryTable(): Promise<void> {
     return DatabaseService.objectiveRDB?.execute(SqlConstants.CREATE_FOOD_CATEGORY_TABLE_SQL)
       .then(() => {
         hilog.info(0x0000, TAG, '创建FOOD_CATEGORY表成功');
@@ -107,14 +221,23 @@ export  class DatabaseService {
       })
   }
 
-  async createOrderInfoTable(): Promise<void> {
-    return DatabaseService.objectiveRDB?.execute(SqlConstants.CREATE_ORDER_INFO_TABLE_SQL)
+  async createOrdersTable(): Promise<void> {
+    DatabaseService.objectiveRDB?.execute(SqlConstants.CREATE_ORDERS_TABLE_SQL)
       .then(() => {
-        hilog.info(0x0000, TAG, '创建ORDER_INFO表成功');
+        hilog.info(0x0000, TAG, '创建ORDERS表成功');
       })
       .catch((err: BusinessError) => {
         hilog.error(0x0000, TAG, `创建表失败: ${err.code} - ${err.message}`);
+      });
+
+    DatabaseService.objectiveRDB?.execute(SqlConstants.CREATE_ORDERS_ITEM_TABLE_SQL)
+      .then(() => {
+        hilog.info(0x0000, TAG, '创建ORDERS_ITEM表成功');
       })
+      .catch((err: BusinessError) => {
+        hilog.error(0x0000, TAG, `创建表失败: ${err.code} - ${err.message}`);
+      });
+
   }
 
   async commonCreateTable(createSql: string): Promise<void>{
@@ -132,7 +255,7 @@ export  class DatabaseService {
    * 初始化数据
    */
   // 初始化食物信息表
-   async initFoodInfoTable(): Promise<void> {
+  async initFoodInfoTable(): Promise<void> {
     if (!DatabaseService.objectiveRDB) {
       hilog.error(0x0000, TAG, '数据库未初始化');
       return;
@@ -309,7 +432,6 @@ export  class DatabaseService {
     const specificationOptionsDataOne: relationalStore.ValuesBucket = {
       'OPTION_ID': 1,
       'THEME_ID': 1,
-      'FOOD_ID': 0,
       'OPTION_NAME': 'medium',
       'DISPLAY_NAME': '中杯',
       'EXTRA_PRICE': 0,
@@ -319,7 +441,6 @@ export  class DatabaseService {
     const specificationOptionsDataTwo: relationalStore.ValuesBucket = {
       'OPTION_ID': 2,
       'THEME_ID': 1,
-      'FOOD_ID': 0,
       'OPTION_NAME': 'large',
       'DISPLAY_NAME': '大杯',
       'EXTRA_PRICE': 3,
@@ -329,7 +450,6 @@ export  class DatabaseService {
     const specificationOptionsDataThree: relationalStore.ValuesBucket = {
       'OPTION_ID': 3,
       'THEME_ID': 2,
-      'FOOD_ID': 0,
       'OPTION_NAME': 'less_ice',
       'DISPLAY_NAME': '少冰',
       'EXTRA_PRICE': 0,
@@ -339,7 +459,6 @@ export  class DatabaseService {
     const specificationOptionsDataFour: relationalStore.ValuesBucket = {
       'OPTION_ID': 4,
       'THEME_ID': 2,
-      'FOOD_ID': 0,
       'OPTION_NAME': 'no_ice',
       'DISPLAY_NAME': '去冰',
       'EXTRA_PRICE': 0,
@@ -567,7 +686,7 @@ export  class DatabaseService {
         const option: SpecificationOption = {
           optionId: resultSet.getLong(resultSet.getColumnIndex('OPTION_ID')),
           themeId: resultSet.getLong(resultSet.getColumnIndex('THEME_ID')),
-          foodId: resultSet.getLong(resultSet.getColumnIndex('FOOD_ID')),
+          //foodId: resultSet.getLong(resultSet.getColumnIndex('FOOD_ID')),
           optionName: resultSet.getString(resultSet.getColumnIndex('OPTION_NAME')),
           displayName: resultSet.getString(resultSet.getColumnIndex('DISPLAY_NAME')),
           extraPrice: resultSet.getDouble(resultSet.getColumnIndex('EXTRA_PRICE')),
@@ -584,16 +703,16 @@ export  class DatabaseService {
     return options;
   }
 
-  // 查询商品的所有规格主题
-  async queryThemesByFood(foodId: number): Promise<SpecificationTheme[]> {
+  async queryOptionAndThemeByFood(foodId: number): Promise<SpecificationTheme[]> {
     const themes: SpecificationTheme[] = [];
 
     if (!DatabaseService.objectiveRDB) {
       hilog.error(0x0000, 'DatabaseService', '数据库未初始化');
       return themes;
     }
+
     try {
-      const resultSet = await DatabaseService.objectiveRDB.querySql(SqlConstants.QUERY_THEMES_BY_FOOD_SQL,[foodId]);
+      const resultSet = await DatabaseService.objectiveRDB.querySql(SqlConstants.QUERY_OPTION_AND_THEME_BY_FOOD_SQL,[foodId]);
 
       while (resultSet.goToNextRow()) {
         const theme: SpecificationTheme = {
@@ -605,11 +724,33 @@ export  class DatabaseService {
           multiSelect: resultSet.getLong(resultSet.getColumnIndex('multi_select')) === 1,
           sortOrder: resultSet.getLong(resultSet.getColumnIndex('sort_order'))
         };
-        // 查询该主题的所有选项
-        theme.options = await this.queryOptionsByFoodAndTheme(foodId, theme.themeId);
+
+        // 拆分选项集合
+        const optionIdsString = resultSet.getString(resultSet.getColumnIndex('option_ids'));
+        const optionIds = optionIdsString ? optionIdsString.split(',').map(id => parseInt(id.trim())) : [];
+
+        if (optionIds.length > 0) {
+          const placeholders = optionIds.map(() => '?') .join(',');
+          const optionsResult = await DatabaseService.objectiveRDB.querySql(`SELECT * FROM SPECIFICATION_OPTIONS WHERE option_id IN (${placeholders}) ORDER BY sort_order`, optionIds);
+          theme.options = [];
+          while (optionsResult.goToNextRow()) {
+            const option: SpecificationOption = {
+              optionId: optionsResult.getLong(optionsResult.getColumnIndex('option_id')),
+              themeId: optionsResult.getLong(optionsResult.getColumnIndex('theme_id')),
+              optionName: optionsResult.getString(optionsResult.getColumnIndex('option_name')),
+              displayName: optionsResult.getString(optionsResult.getColumnIndex('display_name')),
+              extraPrice: optionsResult.getDouble(optionsResult.getColumnIndex('extra_price')),
+              isDefault: optionsResult.getLong(optionsResult.getColumnIndex('is_default')) === 1,
+              sortOrder: optionsResult.getLong(optionsResult.getColumnIndex('sort_order'))
+            };
+            theme.options.push(option);
+          }
+          optionsResult.close();
+        }
         themes.push(theme);
       }
       resultSet.close();
+
     } catch (err) {
       const businessErr = err as BusinessError;
       hilog.error(0x0000, 'DatabaseService', `查询商品规格主题失败: ${businessErr.code} - ${businessErr.message}`);
@@ -617,36 +758,68 @@ export  class DatabaseService {
     return themes;
   }
 
-  // 查询主题下的选项
-  async queryOptionsByFoodAndTheme(foodId: number,themeId: number): Promise<SpecificationOption[]> {
-    const options: SpecificationOption[] = [];
 
+  // 查询用户下的订单列表QUERY_ORDER_LIST_BY_USER
+  async queryOrderListByUser():Promise<OrderList[]> {
+    const orderList: OrderList[] = [];
     if (!DatabaseService.objectiveRDB) {
       hilog.error(0x0000, 'DatabaseService', '数据库未初始化');
-      return options;
+      return orderList;
     }
     try {
-      const resultSet = await DatabaseService.objectiveRDB.querySql(SqlConstants.QUERY_OPTIONS_BY_FOOD_AND_THEME_SQL,[themeId,foodId]);
-      while (resultSet.goToNextRow()) {
-        const option: SpecificationOption = {
-          optionId: resultSet.getLong(resultSet.getColumnIndex('OPTION_ID')),
-          themeId: resultSet.getLong(resultSet.getColumnIndex('THEME_ID')),
-          foodId: resultSet.getLong(resultSet.getColumnIndex('FOOD_ID')),
-          optionName: resultSet.getString(resultSet.getColumnIndex('OPTION_NAME')),
-          displayName: resultSet.getString(resultSet.getColumnIndex('DISPLAY_NAME')),
-          extraPrice: resultSet.getDouble(resultSet.getColumnIndex('EXTRA_PRICE')),
-          isDefault: resultSet.getLong(resultSet.getColumnIndex('IS_DEFAULT')) === 1,
-          sortOrder: resultSet.getLong(resultSet.getColumnIndex('SORT_ORDER'))
-        };
-        options.push(option);
+      const result = await DatabaseService.objectiveRDB.querySql(SqlConstants.QUERY_ORDER_LIST_BY_USER_SQL);
+      // 使用Map来按订单号分组
+      const orderMap = new Map<string,OrderList>();
+      while (result.goToNextRow()) {
+        const orderNo = result.getString(result.getColumnIndex('ORDER_NO'));
+        // 使用安全转换函数
+        const orderStatus = safeConvertToOrderStatus(
+          result.getLong(result.getColumnIndex('STATUS'))
+        );
+
+        // 如果这个订单还没创建
+        if (!orderMap.has(orderNo)) {
+          const orders: OrderList = {
+            orderNo: result.getString(result.getColumnIndex('ORDER_NO')),
+            storeName: result.getString(result.getColumnIndex('STORE_NAME')),
+            remarks: result.getString(result.getColumnIndex('REMARKS')),
+            status: orderStatus,
+            totalAmount: result.getLong(result.getColumnIndex('TOTAL_AMOUNT')),
+            createTime: result.getLong(result.getColumnIndex('CREATED_TIME')) ,
+            completeTime: result.getLong(result.getColumnIndex('COMPLETE_TIME')) ,
+            items: []
+          };
+          orderMap.set(orderNo,orders)
+          orderList.push(orders);
+        }
+
+        // 获取当前订单
+        const currentOrder= orderMap.get(orderNo)!;
+
+        // 添加订单项
+        const foodId = result.getLong(result.getColumnIndex('FOOD_ID'));
+        if (foodId > 0) {  // 确保有商品数据
+          const orderItem: OrderItem = {
+            foodId: foodId,
+            title: result.getString(result.getColumnIndex('TITLE')),
+            pic: result.getString(result.getColumnIndex('PIC')),
+            label: result.getString(result.getColumnIndex('LABEL')),
+            quantity: result.getLong(result.getColumnIndex('QUANTITY')),
+            price: result.getLong(result.getColumnIndex('PRICE'))
+          };
+          currentOrder.items.push(orderItem);
+        }
       }
-      resultSet.close();
+
+      result.close();
+      return orderList;
     } catch (err) {
       const businessErr = err as BusinessError;
-      hilog.error(0x0000, 'DatabaseService', `查询主题选项失败: ${businessErr.code} - ${businessErr.message}`);
+      hilog.error(0x0000, 'DatabaseService', `查询订单失败: ${businessErr.code} - ${businessErr.message}`);
     }
-    return options;
+    return orderList;
   }
+
 
   /***
    * 插入
@@ -664,7 +837,7 @@ export  class DatabaseService {
     } catch (err) {
       const businessErr = err as BusinessError;
       hilog.error(0x0000, TAG, `插入食品失败: ${businessErr.code} - ${businessErr.message}`);
-       return -1;
+      return -1;
     }
   }
 
@@ -758,34 +931,73 @@ export  class DatabaseService {
       // 新增放在最后
       const maxSortResult = await DatabaseService.objectiveRDB?.querySql(
         'SELECT MAX(sort_order) as max_sort FROM SPECIFICATION_OPTIONS WHERE theme_id = ? AND food_id = ?',
-      [params.themeId,params.foodId || 0]);
+        [params.themeId,params.foodId || 0]);
 
       let nextSortOrder =1;
-      if (maxSortResult.goToNextRow()) {
+      if (maxSortResult && maxSortResult.goToNextRow()) {
         nextSortOrder = (maxSortResult.getLong(maxSortResult.getColumnIndex('max_sort')) || 0 ) + 1;
       }
-      maxSortResult.close();
+      if (maxSortResult) {
+        maxSortResult.close();
+      }
       const values = [
         params.themeId,
         params.foodId || 0, // 默认为全局选项
         params.optionName,
         params.displayName,
-        params.extraPrice,
+        params.extraPrice || 0,
         params.isDefault ? 1 : 0,
         nextSortOrder
       ];
       // 返回插入的选项对象
+      const affectedRows = await DatabaseService.objectiveRDB.executeSql(SqlConstants.INSERT_SPECIFICATION_OPTION_SQL, values);
+      hilog.info(0x0000, 'DatabaseService', `插入执行完成，影响行数: ${affectedRows}`);
+      let optionId = 0;
 
-      const insertId = await DatabaseService.objectiveRDB.querySql('SELECT MAX(sort_order) as max_sort FROM SPECIFICATION_OPTIONS WHERE theme_id = ? AND food_id = ?',
-        [params.themeId,params.foodId || 0]);
-      let insertIdNum = 0;
-      if (insertId.goToNextRow()) {
-        insertIdNum = (maxSortResult.getLong(maxSortResult.getColumnIndex('max_sort')) || 0 ) + 1;
+      try {
+        const lastInsertRowId = await DatabaseService.objectiveRDB.querySql('SELECT last_insert_rowid() as id');
+        hilog.info(0x0000, 'DatabaseService', `lastInsertRowId 对象: ${lastInsertRowId ? '有效' : '无效'}`);
+
+        if (lastInsertRowId) {
+          // 移动到第一行
+          if (lastInsertRowId.goToNextRow()) {
+            optionId = lastInsertRowId.getLong(lastInsertRowId.getColumnIndex('id'));
+            hilog.info(0x0000, 'DatabaseService', `成功获取插入ID: ${optionId}`);
+          } else {
+            hilog.error(0x0000, 'DatabaseService', '无法移动到 last_insert_rowid 的结果行');
+          }
+          lastInsertRowId.close();
+        }
+      } catch (err) {
+        hilog.error(0x0000, 'DatabaseService', `获取插入ID异常: ${JSON.stringify(err)}`);
       }
+
+      // 4. 备用方案：如果 last_insert_rowid 失败，查询最大ID
+      if (optionId === 0) {
+        hilog.warn(0x0000, 'DatabaseService', 'last_insert_rowid 失败，使用备用方案查询最大ID');
+        try {
+          const maxIdResult = await DatabaseService.objectiveRDB.querySql(
+            'SELECT MAX(option_id) as max_id FROM SPECIFICATION_OPTIONS WHERE theme_id = ?',
+            [params.themeId]
+          );
+          if (maxIdResult && maxIdResult.goToNextRow()) {
+            optionId = maxIdResult.getLong(maxIdResult.getColumnIndex('max_id'));
+            hilog.info(0x0000, 'DatabaseService', `备用方案获取ID: ${optionId}`);
+          }
+          if (maxIdResult) {
+            maxIdResult.close();
+          }
+        } catch (maxIdErr) {
+          hilog.error(0x0000, 'DatabaseService', `备用方案也失败: ${JSON.stringify(maxIdErr)}`);
+        }
+      }
+
+      hilog.info(0x0000, 'DatabaseService', `最终 optionId: ${optionId}`);
+
       return {
-        optionId: insertIdNum,
+        optionId: optionId,
         themeId: params.themeId,
-        foodId: params.foodId || 0,
+        // foodId: params.foodId || 0,
         optionName: params.optionName,
         displayName: params.displayName,
         extraPrice: params.extraPrice,
@@ -799,7 +1011,7 @@ export  class DatabaseService {
       return {
         optionId: 0,
         themeId: 0,
-        foodId: 0,
+        //  foodId: 0,
         optionName: '',
         displayName: '',
         extraPrice: -1,
@@ -809,27 +1021,88 @@ export  class DatabaseService {
     }
   }
 
+
+
   // 插入商品规格关联
-  async insertFoodSpecification(params: InsertFoodSpecification) : Promise<void> {
+  async insertFoodSpecification(params: InsertFoodSpecification) : Promise<number> {
     if (!DatabaseService.objectiveRDB) {
       throw new Error('数据库未初始化');
     }
 
     try {
+      const optionIdString: string = params.optionIds.join(',');
       const values = [
         params.foodId,
         params.themeId,
+        optionIdString,
         params.required ? 1 : 0
       ];
 
-      const insertId = await DatabaseService.objectiveRDB.executeSql(
-        SqlConstants.INSERT_FOOD_SPECIFICATION_SQL, values
-      );
-      hilog.info(0x0000,TAG,`insertFoodSpecification插入成功，插入id：${insertId}`)
+      // 先查询当前最大ID
+      let currentMaxId = 0;
+      try {
+        const maxIdResult = await DatabaseService.objectiveRDB.querySql('SELECT MAX(ID) as max_id FROM FOOD_SPECIFICATIONS');
+        if (maxIdResult && maxIdResult.goToNextRow()) {
+          currentMaxId = maxIdResult.getLong(maxIdResult.getColumnIndex('max_id')) || 0;
+        }
+        if (maxIdResult) {
+          maxIdResult.close();
+        }
+      } catch (maxErr) {
+        hilog.error(0x0000, 'DatabaseService', `查询最大ID失败: ${JSON.stringify(maxErr)}`);
+      }
 
+      await DatabaseService.objectiveRDB.executeSql(SqlConstants.INSERT_FOOD_SPECIFICATION_SQL, values);
+
+      // 再次查询最大ID
+      let newMaxId = 0;
+      try {
+        const newMaxResult = await DatabaseService.objectiveRDB.querySql('SELECT MAX(ID) as max_id FROM FOOD_SPECIFICATIONS');
+        if (newMaxResult && newMaxResult.goToNextRow()) {
+          newMaxId = newMaxResult.getLong(newMaxResult.getColumnIndex('max_id')) || 0;
+        }
+        if (newMaxResult) {
+          newMaxResult.close();
+        }
+      } catch (newMaxErr) {
+        hilog.error(0x0000, 'DatabaseService', `查询新最大ID失败: ${JSON.stringify(newMaxErr)}`);
+      }
+
+      let insertId = 0;
+      // 如果新的最大ID大于之前的最大ID，说明插入成功
+      if (newMaxId > currentMaxId) {
+        insertId = newMaxId;
+        hilog.info(0x0000, TAG, `insertFoodSpecification插入成功，插入id：${insertId}`);
+      } else {
+        // 如果最大ID没有变化，可能是插入失败或者ID没有自增
+        hilog.warn(0x0000, TAG, `无法确定插入的ID，当前最大ID：${newMaxId}，之前最大ID：${currentMaxId}`);
+
+        // 方法3：尝试通过其他条件查询刚插入的记录
+        try {
+          const findResult = await DatabaseService.objectiveRDB.querySql(
+            'SELECT ID FROM FOOD_SPECIFICATIONS WHERE food_id = ? AND theme_id = ? AND option_ids = ? ORDER BY ID DESC LIMIT 1',
+            [params.foodId, params.themeId, optionIdString]
+          );
+          if (findResult && findResult.goToNextRow()) {
+            insertId = findResult.getLong(findResult.getColumnIndex('ID'));
+            hilog.info(0x0000, TAG, `通过查询条件找到插入的ID：${insertId}`);
+          }
+          if (findResult) {
+            findResult.close();
+          }
+        } catch (findErr) {
+          hilog.error(0x0000, 'DatabaseService', `查询插入记录失败: ${JSON.stringify(findErr)}`);
+        }
+      }
+
+      return insertId;
+
+      hilog.info(0x0000,TAG,`insertFoodSpecification插入成功，插入id：${insertId}`)
+      return insertId;
     } catch (err) {
       const businessErr = err as BusinessError;
       hilog.error(0x0000, 'DatabaseService', `insertFoodSpecification插入商品规格关联失败: ${businessErr.code} - ${businessErr.message}`);
+      return -1;
     }
   }
 
@@ -885,6 +1158,33 @@ export  class DatabaseService {
     }
   }
 
+  // 在 DatabaseService 中添加验证方法
+  async verifyOptionInserted(themeId: number, optionName: string): Promise<boolean> {
+    if (!DatabaseService.objectiveRDB) {
+      return false;
+    }
+
+    try {
+      const result = await DatabaseService.objectiveRDB.querySql(
+        'SELECT COUNT(*) as count FROM SPECIFICATION_OPTIONS WHERE theme_id = ? AND option_name = ?',
+        [themeId, optionName]
+      );
+
+      let count = 0;
+      if (result && result.goToNextRow()) {
+        count = result.getLong(result.getColumnIndex('count'));
+      }
+      if (result) {
+        result.close();
+      }
+
+      hilog.info(0x0000, 'DatabaseService', `验证插入: themeId=${themeId}, optionName=${optionName}, 存在 ${count} 条记录`);
+      return count > 0;
+    } catch (err) {
+      hilog.error(0x0000, 'DatabaseService', `验证插入失败: ${JSON.stringify(err)}`);
+      return false;
+    }
+  }
 }
 export default DatabaseService.getInstance();
 

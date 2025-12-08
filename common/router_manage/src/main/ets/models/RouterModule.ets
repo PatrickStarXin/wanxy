@@ -36,8 +36,8 @@ export class RouterModule {
   // 查找栈，调用栈的push方法，向指定栈压入新页面
   /***
    * RouterModule.push({
-   * stackName: NavStackMap.MAIN_STACK,      // 目标导航栈（业务导航栈，可以有多个，相同业务放到一个导航栈中）
-   * url: NavRouterMap.PAGE_FOOD_DETAIL,     // 目标页面路由
+   * stackName: NavStackMap.MAIN_STACK,      // 目标导航栈（业务导航栈，可以有多个，相同业务放到一个导航栈中）,栈名
+   * url: NavRouterMap.PAGE_FOOD_DETAIL,     // 目标页面路由，路由名
    * animateSwitch: AnimatedMap.ON,          // 是否开启动画，是否显示过渡动画
    * param: JSON.stringify(foodDetail)       // 传递的参数数据，foodDetail 是当前食物的详细信息对象，JSON.stringify() 将对象序列化为字符串进行传递，在目标页面通过 RouterModule.getNavParam() 接收并解析，这样详情页就知道要显示哪个食物的信息
    * })

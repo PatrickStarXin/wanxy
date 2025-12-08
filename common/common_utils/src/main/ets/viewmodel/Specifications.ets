@@ -14,7 +14,7 @@ export interface SpecificationTheme {
 export interface SpecificationOption {
   optionId: number;
   themeId: number;
-  foodId: number; // 0表示全局选项，>0表示特定商品的选项
+  // foodId: number; // 0表示全局选项，>0表示特定商品的选项
   optionName: string;
   displayName: string;
   extraPrice: number;
@@ -58,5 +58,6 @@ export interface InsertSpecificationOption {
 export interface InsertFoodSpecification {
   foodId: number;
   themeId: number;
+  optionIds: number[];
   required: number;
 }

@@ -14,7 +14,7 @@
  */
 
 import { AnimatedMap, NavRouterMap, NavStackMap, RouterModule } from 'router_manage';
-import { FoodDetail, FoodList, getCategoryListByShop/*, getFoodListByShop */} from '../model/FoodModelData';
+import { FoodDetail, FoodList, getCategoryListByShop/*, getFoodListByShop */} from 'common_utils/src/main/ets/viewmodel/FoodModelData';
 import { abilityAccessCtrl, PermissionRequestResult, Permissions } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { geoLocationManager } from '@kit.LocationKit';
@@ -185,7 +185,7 @@ export struct FoodCategory {
     }
   }
 
-   // 将数据库GoalItem 数据转换为FoodList格式
+  // 将数据库GoalItem 数据转换为FoodList格式
   async transformDBDataToFoodList(dbFoods: GoalItem[]) {
     const categoryMap = new Map<string,FoodDetail[]>();
 
@@ -510,7 +510,7 @@ export struct FoodCategory {
     }
     // 数据加载 todo 校验当前店铺购物车中商品是否存在
     // this.foodCategoryList = getCategoryListByShop(this.chooseShop)
-   // this.foodListData = getFoodListByShop(this.chooseShop)
+    // this.foodListData = getFoodListByShop(this.chooseShop)
   }
 
   onSegmentButtonChange() {
@@ -542,7 +542,7 @@ export struct FoodCategory {
     // 如果是完整的文件路径
     if (pic.startsWith('/') || pic.startsWith('file://')){
       hilog.info(0x0000, 'FoodCategory_getImageSource', `识别为文件路径: ${pic}`);
-      
+
       try {
         // 检查文件是否存在
         const isFileExist = fileIo.accessSync(pic);
@@ -585,7 +585,7 @@ export struct FoodCategory {
         const fullPath = context.filesDir + '/' + pic;
         hilog.info(0x0000, 'FoodCategory', `构建完整文件路径: ${fullPath}`);
         return fullPath;
-       } catch (err) {
+      } catch (err) {
         hilog.error(0x0000, 'FoodCategory', '构建图片路径失败: ' + JSON.stringify(err));
       }
     }
@@ -598,7 +598,6 @@ export struct FoodCategory {
   build() {
     NavDestination() {
       Column() {
-
         // 加载状态显示
         if (this.isLoading) {
           Column() {

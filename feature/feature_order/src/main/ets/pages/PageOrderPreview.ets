@@ -18,7 +18,6 @@ import { promptAction } from '@kit.ArkUI';
 import { Logger, OrderType, PreferenceUtil } from 'common_utils';
 import { preferences, relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
-import { OrderDetail, OrderStatus } from '../model/OrderInfo';
 import { AnimatedMap, NavRouterMap, NavStackMap, RouterModule } from 'router_manage';
 import { data } from '@kit.TelephonyKit';
 import  DatabaseService  from 'common_utils'
@@ -28,8 +27,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 export function PageOrderPreviewBuilder() {
   PageOrderPreview()
 }
+const TAG = 'PageOrderPreview';
 
-@Entry
 @Component
 export struct PageOrderPreview {
   @LocalStorageLink("chooseTakeOutAddr") chooseTakeOutAddr: string = "";
@@ -41,10 +40,67 @@ export struct PageOrderPreview {
   @StorageLink("selectedIndex") selectedIndex: number = 0;
   @State enableLoading: boolean = false
   @State isTakeOut: boolean = false
+  @State remarks: string = '';        // 备注
   topRectHeight: string = AppStorage.get<number>('topRectHeight') + 'px';
   bottomRectHeight: string = AppStorage.get<number>('bottomRectHeight') + 'px';
 
   private context = getContext(this) as common.UIAbilityContext;
+  pathStack: NavPathStack = new NavPathStack();   //创建并引用NavPathStack路由栈对象
+
+  async aboutToAppear() {
+    // 在组件中获取上下文
+    try {
+      await DatabaseService.initDatabase();
+      hilog.info(0x0000, TAG, '数据库初始化成功');
+
+    } catch (error) {
+      hilog.error(0x0000, 'AddFoodPage', '数据库初始化成功: ' + JSON.stringify(error));
+    }
+  }
+
+
+/*
+  async saveOrderInfo(orderTime:string, storeName: string) {
+    try {
+
+      // 检查时间戳是否有效
+      const orderTimestamp = Number(orderTime);
+      if (isNaN(orderTimestamp)) {
+        hilog.error(0x0000, 'PageOrderPreview', `无效的时间戳: ${orderTime}`);
+        return;
+      }
+
+      // 遍历购买的商品，为每个商品插入一条记录
+      for (let entry of this.buyFoods.entries()) {
+        let foodId = entry[0]; // 第一个元素是键（foodId）
+        let foodDetail = entry[1]; // 第二个元素是值（FoodDetail对象）
+
+        const valuesBucket: relationalStore.ValuesBucket = {
+          ORDER_NO: "FD" + orderTime, // 订单号，加上FD前缀
+          STORE_NAME: '眉州东坡大酒楼',
+          USER_ID: 1,
+          REMARKS: '' ,
+          STATUS: 1 ,
+          FOOD_ID: parseInt(foodId), // 食物ID（从Map的键获取）
+          ORDER_QUANTITY: foodDetail.buyNum, // 购买数量
+          ORDER_TIME: orderTime, // 下单时间戳
+          STORE_NAME: storeName, // 店铺名称
+          ORDER_STATUS: 1
+        }
+        const rowId = await DatabaseService.commonInsert('ORDER_INFO', valuesBucket);
+
+        if (rowId === -1) {
+          hilog.error(0x0000, 'PageOrderPreview_saveOrderInfo', `插入订单商品失败: 食物ID=${foodId}`);
+        } else {
+          hilog.info(0x0000, 'PageOrderPreview_saveOrderInfo', `订单商品插入成功: 行ID=${rowId},订单号=${"FD" + orderTime}, 食物ID=${foodId}, 数量=${foodDetail.buyNum}`);
+        }
+      }
+    } catch (err) {
+      hilog.error(0x0000, 'PageOrderPreview_saveOrderInfo', '保存订单信息失败: ' + err);
+      // 可以根据需要抛出错误或返回错误状态
+    }
+  }
+*/
 
   build() {
     NavDestination() {
@@ -86,6 +142,48 @@ export struct PageOrderPreview {
                   }.layoutWeight(6)
                 }.height(50).width('100%')
               }, (item: FoodDetail) => JSON.stringify(item.id))
+
+              // 备注行
+              Row() {
+                Text('备注')
+                  .fontSize(16)
+                  .fontColor(Color.Black)
+
+                if(this.remarks) {
+                  Text(this.getDisplayRemarks())
+                    .fontSize(14)
+                    .fontColor(Color.Gray)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })      //Ellipsis: 文本超长时显示不下的文本用省略号代替。
+                    .margin({ left: 10 })
+                    .layoutWeight(1)
+                    .textAlign(TextAlign.End)
+                }
+                else {
+                  Text('请输入备注')
+                    .fontSize(14)
+                    .fontColor(Color.Gray)
+                    .margin({ left: 10 })
+                    .layoutWeight(1)
+                    .textAlign(TextAlign.End)
+                }
+
+                Image($r("app.media.right_arrow"))
+                  .height(15)
+                  .width(15)
+                  .margin({ left: 5 })
+              }.commonStyle()
+              .height(60)
+              .width('100%')
+              .justifyContent(FlexAlign.SpaceBetween)
+              .onClick(() => {
+                // 跳转到编辑备注页面
+                RouterModule.push({
+                  stackName: NavStackMap.MAIN_STACK,
+                  url: NavRouterMap.PAGE_EDIT_REMARKS,
+                  animateSwitch: AnimatedMap.ON,
+                })
+              })
             }.commonStyle()
           }
           .scrollable(ScrollDirection.Vertical)
@@ -114,15 +212,15 @@ export struct PageOrderPreview {
             // 模拟付款
             this.enableLoading = true
 
-            setTimeout(() => {
+            setTimeout(async () => {
               this.enableLoading = false;
 
               // 插入订单信息
               let orderTime = Date.parse(new Date().toString()) + "";
-              this.saveOrderInfo(orderTime,this.chooseShop);
+              //        await this.saveOrderInfo(orderTime,this.chooseShop);
 
               // 生成订单
-              let key = Date.parse(new Date().toString()) + ""
+              /*let key = Date.parse(new Date().toString()) + ""
               let value: FoodDetail[] = []
               this.buyFoods.forEach((detail: FoodDetail) => {
                 value.push(detail)
@@ -132,7 +230,7 @@ export struct PageOrderPreview {
 
               let dataPreferences: preferences.Preferences | null = PreferenceUtil.getPreference(this.context, 'food.order')
               dataPreferences.putSync(key, JSON.stringify(new OrderDetail("FD" + key, this.choosePrice, this.orderType, this.chooseShop, this.chooseTakeOutAddr, key, OrderStatus.COMMITED, value)))
-              dataPreferences.flush()
+              dataPreferences.flush()*/
 
               // 清理购物车
               this.choosePrice = 0
@@ -187,31 +285,16 @@ export struct PageOrderPreview {
 
   }
 
-  async saveOrderInfo(orderTime:string, storeName: string) {
-    try {
-      // 遍历购买的商品，为每个商品插入一条记录
-      for (let entry of this.buyFoods.entries()) {
-        let foodId = entry[0]; // 第一个元素是键（foodId）
-        let foodDetail = entry[1]; // 第二个元素是值（FoodDetail对象）
-
-        const valuesBucket: relationalStore.ValuesBucket = {
-          ORDER_NO: "FD" + orderTime, // 订单号，加上FD前缀
-          FOOD_ID: parseInt(foodId), // 食物ID（从Map的键获取）
-          ORDER_QUANTITY: foodDetail.buyNum, // 购买数量
-          ORDER_TIME: parseInt(orderTime), // 下单时间戳
-          STORE_NAME: storeName // 店铺名称
-        }
-        const rowId = await DatabaseService.commonInsert('ORDER_INFO', valuesBucket);
-
-        if (rowId === -1) {
-          hilog.error(0x0000, 'PageOrderPreview_saveOrderInfo', `插入订单商品失败: 食物ID=${foodId}`);
-        } else {
-          hilog.info(0x0000, 'PageOrderPreview_saveOrderInfo', `订单商品插入成功: 行ID=${rowId},订单号=${"FD" + orderTime}, 食物ID=${foodId}, 数量=${foodDetail.buyNum}`);
-        }
-      }
-    } catch (err) {
-      hilog.error(0x0000, 'PageOrderPreview_saveOrderInfo', '保存订单信息失败: ' + err);
-      // 可以根据需要抛出错误或返回错误状态
+  // 备注显示超过十二个字省略
+  private getDisplayRemarks(): string{
+    if (!this.remarks) {
+      return '';
+    }
+    if (this.remarks.length <= 12) {
+      return this.remarks;
+    }
+    else {
+      return this.remarks.substring(0,12) + '...';
     }
   }
 

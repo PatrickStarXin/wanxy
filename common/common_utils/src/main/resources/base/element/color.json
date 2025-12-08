@@ -19,6 +19,14 @@
     {
       "name" : "food_des_color",
       "value": "#ffe2c8c8"
+    },
+    {
+      "name": "system_blue",
+      "value": "#FF3A8EF5"
+    },
+    {
+      "name": "system_bg_subtle",
+      "value": "#FF6A269B"
     }
   ]
 }

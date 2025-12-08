@@ -13,10 +13,10 @@
  * limitations under the License.
  */
 import { OrderType } from 'common_utils';
+import { FoodDetail } from 'common_utils/src/main/ets/viewmodel/FoodModelData';
 
-import { FoodDetail } from 'feature_food';
 
-export class OrderDetail {
+/*export class OrderDetail {
   orderId: string;
   price: number;
   orderType: OrderType | undefined
@@ -39,9 +39,9 @@ export class OrderDetail {
   }
 
 
-}
+}*/
 
-export enum OrderStatus {
+/*export enum OrderStatus {
   UN_PAY, // 未支付
   COMMITED, // 已提交
   CANCELED, // 已取消
@@ -56,10 +56,10 @@ export function getOrderStatusName(orderStatus: OrderStatus):string {
     case OrderStatus.CANCELED:
       return "已取消"
   }
-}
+}*/
 
 // 购物车对象
-export class CartItem {
+/*export class CartItem {
   cartItemID: string;       // 购物车项唯一id
   foodID: string;         // 食物信息表的主键id
   baseFoodDetail: FoodDetail;       // 基础食物信息
@@ -78,15 +78,15 @@ export class CartItem {
 
   private generateUUID(): string {
     return 'cart_' + Date.now() + '_' + Math.random()
-}
-}
+  }
+}*/
 
-export interface Customization {
- type: string;        // 定制类型，规格，甜度，温度等
- name: string;        // 选项，如，大杯中杯，去冰加冰
- extraPrice: number;        // 额外价格
- selectedValue?: string;      // 用户选择的值
-}
+/*export interface Customization {
+  type: string;        // 定制类型，规格，甜度，温度等
+  name: string;        // 选项，如，大杯中杯，去冰加冰
+  extraPrice: number;        // 额外价格
+  selectedValue?: string;      // 用户选择的值
+}*/
 
 // 存储示例
 // 用户选择：大杯、少冰、半糖
