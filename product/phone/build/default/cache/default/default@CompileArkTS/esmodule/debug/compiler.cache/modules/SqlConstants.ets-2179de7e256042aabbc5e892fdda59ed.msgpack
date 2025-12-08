@@ -1,204 +1,0 @@
-Ôr@Ÿªassertions¤code´customTransformCache¬dependencies¢id¤meta±moduleSideEffects¬originalCode±originalSourcemap«resolvedIds®sourcemapChainµsyntheticNamedExportsµtransformDependencies®transformFiles¨cacheAstÔrAÚ$export default class SqlConstants {
-}
-/***
- * food
- */
-// åˆ›å»ºèœå•ä¿¡æ¯è¡¨
-SqlConstants.CREATE_FOOD_INFO_TABLE_SQL = 'CREATE TABLE IF NOT EXISTS FOOD_INFO (ID INTEGER PRIMARY KEY AUTOINCREMENT, TITLE TEXT NOT NULL, SALES INTEGER, PRICE REAL, PIC BLOB, LABEL TEXT,TYPE INTEGER)';
-// åˆ›å»ºèœå“ç§ç±»è¡¨
-SqlConstants.CREATE_FOOD_CATEGORY_TABLE_SQL = 'CREATE TABLE IF NOT EXISTS FOOD_CATEGORY (ID INTEGER PRIMARY KEY AUTOINCREMENT, CATEGORY TEXT NOT NULL)';
-// æŸ¥è¯¢æ‰€æœ‰èœå•æ•°æ®
-SqlConstants.QUERY_ALL_FOOD_INFO_SQL = 'SELECT A.ID, A.TITLE, A.SALES, B.CATEGORY, A.PRICE, A.PIC, A.LABEL ' +
-    'FROM FOOD_INFO A ' +
-    'INNER JOIN FOOD_CATEGORY B ON A.TYPE = B.ID ' + // æ˜Žç¡®æŒ‡å®šJOINæ¡ä»¶
-    'ORDER BY SALES';
-/***
- * order
- */
-// åˆ›å»ºè®¢å•è¡¨
-SqlConstants.CREATE_ORDER_INFO_TABLE_SQL = 'CREATE TABLE IF NOT EXISTS ORDER_INFO (' +
-    'ID INTEGER PRIMARY KEY AUTOINCREMENT,' + //ä¸»é”®
-    'ORDER_NO TEXT NOT NULL, ' + // è®¢å•å·ï¼Œä¸€èµ·ä¸‹å•ï¼Œç”ŸæˆåŒä¸€ä¸ªè®¢å•å·
-    'FOOD_ID INTEGER NOT NULL, ' + // é£Ÿç‰©IDï¼Œå…³è”é£Ÿç‰©ä¿¡æ¯è¡¨æŸ¥è¯¢ï¼Œé¿å…æ•°æ®å†—ä½™ï¼Œä¸€èµ·ä¸‹å•åˆ†å¼€å­˜å‚¨ï¼Œç”¨è®¢å•å·å…³è”
-    'ORDER_QUANTITY INTEGER,' + // æ¯ä¸ªé£Ÿç‰©ä¸‹å•çš„æ•°é‡
-    'ORDER_TIME INTEGER,' + // ä¸‹å•æ—¶é—´
-    'STORE_NAME STRING )'; // åº—é“ºåç§°
-/***
- * è‡ªå®šä¹‰æ­é…æ•°æ®å­˜å‚¨è¡¨
- */
-// è§„æ ¼ä¸»é¢˜è¡¨ï¼ˆç³»ç»Ÿé¢„è®¾ + å•†å®¶è‡ªå®šä¹‰ï¼‰
-SqlConstants.CREATE_SPECIFICATION_THEMES = 'CREATE TABLE SPECIFICATION_THEMES (' +
-    ' THEME_ID INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    '  THEME_NAME TEXT NOT NULL,' + // ä¸»é¢˜åç§°ï¼šè§„æ ¼ã€æ¸©åº¦ã€ç”œåº¦ç­‰
-    '  DISPLAY_NAME TEXT NOT NULL, ' + // æ˜¾ç¤ºåç§°
-    '  THEME_TYPE TEXT, ' + // ç±»åž‹ï¼šSYSTEM(ç³»ç»Ÿé¢„è®¾) / CUSTOM(å•†å®¶è‡ªå®šä¹‰)
-    '  REQUIRED INTEGER DEFAULT 0,' + // æ˜¯å¦å¿…é€‰ï¼š0å¦ 1æ˜¯
-    '  MULTI_SELECT INTEGER DEFAULT 0,' + // æ˜¯å¦å¤šé€‰ï¼š0å¦ 1æ˜¯
-    '  SORT_ORDER INTEGER DEFAULT 0)';
-// è§„æ ¼é€‰é¡¹è¡¨
-SqlConstants.CREATE_SPECIFICATION_OPTIONS = 'CREATE TABLE SPECIFICATION_OPTIONS (' +
-    '  OPTION_ID INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    '  THEME_ID INTEGER,' +
-    '  FOOD_ID INTEGER,' + // å…³è”å•†å“ï¼Œä¸º0è¡¨ç¤ºå…¨å±€é€‰é¡¹
-    '  OPTION_NAME TEXT NOT NULL,' + // é€‰é¡¹åç§°ï¼šä¸­æ¯ã€å¤§æ¯ç­‰
-    '  DISPLAY_NAME TEXT NOT NULL,' + // æ˜¾ç¤ºåç§°
-    '  EXTRA_PRICE REAL DEFAULT 0,' + // é¢å¤–ä»·æ ¼
-    '  IS_DEFAULT INTEGER DEFAULT 0,' + // æ˜¯å¦é»˜è®¤é€‰é¡¹
-    '  SORT_ORDER INTEGER DEFAULT 0' +
-    ')';
-// å•†å“è§„æ ¼å…³è”è¡¨
-SqlConstants.CREATE_FOOD_SPECIFICATIONS = 'CREATE TABLE FOOD_SPECIFICATIONS (' +
-    '  ID INTEGER PRIMARY KEY AUTOINCREMENT,' +
-    '  FOOD_ID INTEGER,' +
-    '  THEME_ID INTEGER,' +
-    '  REQUIRED INTEGER DEFAULT 0' +
-    ')';
-// æŸ¥è¯¢ç³»ç»Ÿé¢„è®¾ä¸»é¢˜
-SqlConstants.QUERY_SYSTEM_THEMES_SQL = `SELECT * FROM SPECIFICATION_THEMES WHERE theme_type = 'system' ORDER BY sort_order`;
-// æŸ¥è¯¢å•†å®¶è‡ªå®šä¹‰ä¸»é¢˜
-SqlConstants.QUERY_CUSTOM_THEMES_SQL = `SELECT * FROM SPECIFICATION_THEMES WHERE theme_type = 'custom' ORDER BY sort_order`;
-// æŸ¥è¯¢ä¸»é¢˜çš„æ‰€æœ‰é€‰é¡¹
-SqlConstants.QUERY_OPTIONS_BY_THEME_SQL = `SELECT * FROM SPECIFICATION_OPTIONS WHERE theme_id = ? ORDER BY sort_order`;
-// æ’å…¥è§„æ ¼ä¸»é¢˜
-SqlConstants.INSERT_SPECIFICATION_THEME_SQL = `INSERT INTO SPECIFICATION_THEMES (theme_name, display_name, theme_type, required, multi_select, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?)`;
-// æ’å…¥è§„æ ¼é€‰é¡¹
-SqlConstants.INSERT_SPECIFICATION_OPTION_SQL = `INSERT INTO SPECIFICATION_OPTIONS (theme_id, food_id, option_name, display_name, extra_price, is_default, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`;
-// æ’å…¥å•†å“è§„æ ¼å…³è”
-SqlConstants.INSERT_FOOD_SPECIFICATION_SQL = `INSERT INTO FOOD_SPECIFICATIONS (food_id, theme_id, required) VALUES (?, ?, ?)`;
-// æŸ¥è¯¢å•†å“çš„æ‰€æœ‰è§„æ ¼ä¸»é¢˜
-SqlConstants.QUERY_THEMES_BY_FOOD_SQL = `SELECT st.*, fs.required
-     FROM SPECIFICATION_THEMES st
-     INNER JOIN FOOD_SPECIFICATIONS fs ON st.theme_id = fs.theme_id
-     WHERE fs.food_id = ?
-     ORDER BY st.sort_order`;
-// æŸ¥è¯¢å•†å“è§„æ ¼çš„æ‰€æœ‰é€‰é¡¹
-SqlConstants.QUERY_OPTIONS_BY_FOOD_AND_THEME_SQL = `SELECT so.*
-     FROM SPECIFICATION_OPTIONS so
-     WHERE so.theme_id = ? AND (so.food_id = 0 OR so.food_id = ?)
-     ORDER BY so.sort_order`;
-//# sourceMappingURL=SqlConstants.js.mapÂÙSE:\Chrome\download\Food\common\common_utils\src\main\ets\constants\SqlConstants.etsÔrB›ªmoduleName±isLocalDependency¯isNodeEntryFile§pkgPath±belongProjectPath§pkgNameªpkgVersion±dependencyPkgInfo¯hostModulesInfo°belongModulePath¬shouldEmitJs¬common_utilsÃÂÙ+E:\Chrome\download\Food\common\common_utils·E:\Chrome\download\Food¬common_utils¥1.0.0ÔrC’§pkgNameªpkgVersion¬common_utils¥1.0.0’ÔrD’²hostDependencyName®hostModuleNameÙ0common_utils/src/main/ets/constants/SqlConstants¬feature_mineD¹../constants/SqlConstants¬common_utilsÙ+E:\Chrome\download\Food\common\common_utilsÃÃÚ
-export default class SqlConstants {
-  /***
-   * food
-   */
-  // åˆ›å»ºèœå•ä¿¡æ¯è¡¨
-  static readonly CREATE_FOOD_INFO_TABLE_SQL : string =
-    'CREATE TABLE IF NOT EXISTS FOOD_INFO (ID INTEGER PRIMARY KEY AUTOINCREMENT, TITLE TEXT NOT NULL, SALES INTEGER, PRICE REAL, PIC BLOB, LABEL TEXT,TYPE INTEGER)';
-
-  // åˆ›å»ºèœå“ç§ç±»è¡¨
-  static readonly CREATE_FOOD_CATEGORY_TABLE_SQL : string =
-    'CREATE TABLE IF NOT EXISTS FOOD_CATEGORY (ID INTEGER PRIMARY KEY AUTOINCREMENT, CATEGORY TEXT NOT NULL)';
-
-  // æŸ¥è¯¢æ‰€æœ‰èœå•æ•°æ®
-  static readonly QUERY_ALL_FOOD_INFO_SQL: string =
-    'SELECT A.ID, A.TITLE, A.SALES, B.CATEGORY, A.PRICE, A.PIC, A.LABEL ' +
-      'FROM FOOD_INFO A ' +
-      'INNER JOIN FOOD_CATEGORY B ON A.TYPE = B.ID ' +// æ˜Žç¡®æŒ‡å®šJOINæ¡ä»¶
-      'ORDER BY SALES';
-
-  /***
-   * order
-   */
-  // åˆ›å»ºè®¢å•è¡¨
-  static readonly CREATE_ORDER_INFO_TABLE_SQL: string =
-    'CREATE TABLE IF NOT EXISTS ORDER_INFO (' +
-      'ID INTEGER PRIMARY KEY AUTOINCREMENT,' +     //ä¸»é”®
-      'ORDER_NO TEXT NOT NULL, ' +     // è®¢å•å·ï¼Œä¸€èµ·ä¸‹å•ï¼Œç”ŸæˆåŒä¸€ä¸ªè®¢å•å·
-      'FOOD_ID INTEGER NOT NULL, ' +      // é£Ÿç‰©IDï¼Œå…³è”é£Ÿç‰©ä¿¡æ¯è¡¨æŸ¥è¯¢ï¼Œé¿å…æ•°æ®å†—ä½™ï¼Œä¸€èµ·ä¸‹å•åˆ†å¼€å­˜å‚¨ï¼Œç”¨è®¢å•å·å…³è”
-      'ORDER_QUANTITY INTEGER,' +        // æ¯ä¸ªé£Ÿç‰©ä¸‹å•çš„æ•°é‡
-      'ORDER_TIME INTEGER,' +        // ä¸‹å•æ—¶é—´
-      'STORE_NAME STRING )';       // åº—é“ºåç§°
-
-  /***
-   * è‡ªå®šä¹‰æ­é…æ•°æ®å­˜å‚¨è¡¨
-   */
-  // è§„æ ¼ä¸»é¢˜è¡¨ï¼ˆç³»ç»Ÿé¢„è®¾ + å•†å®¶è‡ªå®šä¹‰ï¼‰
-  static readonly CREATE_SPECIFICATION_THEMES: string =
-    'CREATE TABLE SPECIFICATION_THEMES (' +
-      ' THEME_ID INTEGER PRIMARY KEY AUTOINCREMENT,' +
-      '  THEME_NAME TEXT NOT NULL,' +           // ä¸»é¢˜åç§°ï¼šè§„æ ¼ã€æ¸©åº¦ã€ç”œåº¦ç­‰
-      '  DISPLAY_NAME TEXT NOT NULL, ' +          // æ˜¾ç¤ºåç§°
-      '  THEME_TYPE TEXT, ' +         // ç±»åž‹ï¼šSYSTEM(ç³»ç»Ÿé¢„è®¾) / CUSTOM(å•†å®¶è‡ªå®šä¹‰)
-      '  REQUIRED INTEGER DEFAULT 0,' +            // æ˜¯å¦å¿…é€‰ï¼š0å¦ 1æ˜¯
-      '  MULTI_SELECT INTEGER DEFAULT 0,' +        // æ˜¯å¦å¤šé€‰ï¼š0å¦ 1æ˜¯
-      '  SORT_ORDER INTEGER DEFAULT 0)';
-
-  // è§„æ ¼é€‰é¡¹è¡¨
-  static readonly CREATE_SPECIFICATION_OPTIONS: string =
-    'CREATE TABLE SPECIFICATION_OPTIONS (' +
-      '  OPTION_ID INTEGER PRIMARY KEY AUTOINCREMENT,' +
-      '  THEME_ID INTEGER,' +
-      '  FOOD_ID INTEGER,' +                    // å…³è”å•†å“ï¼Œä¸º0è¡¨ç¤ºå…¨å±€é€‰é¡¹
-      '  OPTION_NAME TEXT NOT NULL,' +          // é€‰é¡¹åç§°ï¼šä¸­æ¯ã€å¤§æ¯ç­‰
-      '  DISPLAY_NAME TEXT NOT NULL,' +         // æ˜¾ç¤ºåç§°
-      '  EXTRA_PRICE REAL DEFAULT 0,' +         // é¢å¤–ä»·æ ¼
-      '  IS_DEFAULT INTEGER DEFAULT 0,' +     // æ˜¯å¦é»˜è®¤é€‰é¡¹
-      '  SORT_ORDER INTEGER DEFAULT 0' +
-      ')';
-
-  // å•†å“è§„æ ¼å…³è”è¡¨
-  static readonly CREATE_FOOD_SPECIFICATIONS: string =
-    'CREATE TABLE FOOD_SPECIFICATIONS (' +
-      '  ID INTEGER PRIMARY KEY AUTOINCREMENT,' +
-      '  FOOD_ID INTEGER,' +
-      '  THEME_ID INTEGER,' +
-      '  REQUIRED INTEGER DEFAULT 0' +
-      ')';
-  // æŸ¥è¯¢ç³»ç»Ÿé¢„è®¾ä¸»é¢˜
-  static readonly QUERY_SYSTEM_THEMES_SQL: string =
-    `SELECT * FROM SPECIFICATION_THEMES WHERE theme_type = 'system' ORDER BY sort_order`;
-
-  // æŸ¥è¯¢å•†å®¶è‡ªå®šä¹‰ä¸»é¢˜
-  static readonly QUERY_CUSTOM_THEMES_SQL: string =
-    `SELECT * FROM SPECIFICATION_THEMES WHERE theme_type = 'custom' ORDER BY sort_order`;
-
-  // æŸ¥è¯¢ä¸»é¢˜çš„æ‰€æœ‰é€‰é¡¹
-  static readonly QUERY_OPTIONS_BY_THEME_SQL: string =
-    `SELECT * FROM SPECIFICATION_OPTIONS WHERE theme_id = ? ORDER BY sort_order`;
-
-  // æ’å…¥è§„æ ¼ä¸»é¢˜
-  static readonly INSERT_SPECIFICATION_THEME_SQL: string =
-    `INSERT INTO SPECIFICATION_THEMES (theme_name, display_name, theme_type, required, multi_select, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?)`;
-
-  // æ’å…¥è§„æ ¼é€‰é¡¹
-  static readonly INSERT_SPECIFICATION_OPTION_SQL: string =
-    `INSERT INTO SPECIFICATION_OPTIONS (theme_id, food_id, option_name, display_name, extra_price, is_default, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`;
-
-  // æ’å…¥å•†å“è§„æ ¼å…³è”
-  static readonly INSERT_FOOD_SPECIFICATION_SQL: string =
-    `INSERT INTO FOOD_SPECIFICATIONS (food_id, theme_id, required) VALUES (?, ?, ?)`;
-
-  // æŸ¥è¯¢å•†å“çš„æ‰€æœ‰è§„æ ¼ä¸»é¢˜
-  static readonly QUERY_THEMES_BY_FOOD_SQL: string =
-    `SELECT st.*, fs.required
-     FROM SPECIFICATION_THEMES st
-     INNER JOIN FOOD_SPECIFICATIONS fs ON st.theme_id = fs.theme_id
-     WHERE fs.food_id = ?
-     ORDER BY st.sort_order`;
-
-  // æŸ¥è¯¢å•†å“è§„æ ¼çš„æ‰€æœ‰é€‰é¡¹
-  static readonly QUERY_OPTIONS_BY_FOOD_AND_THEME_SQL: string =
-    `SELECT so.*
-     FROM SPECIFICATION_OPTIONS so
-     WHERE so.theme_id = ? AND (so.food_id = 0 OR so.food_id = ?)
-     ORDER BY so.sort_order`;
-
-}
-
-
-
-ÀA“ÔrE–§version¤fileªsourceRoot§sources¥names¨mappings¯SqlConstants.js ‘°SqlConstants.etsÜ P–”   ” ” ” ” ”! !‘”  ‘” ’”  ”
- •”  ”' ,”* ”ÌÊ Ì¤”ÌË Ì¥’”  	”
- 	•”  
-”+ 
-0”. ”Ì— Ìm”Ì˜ Ìn’”  ” ””  ”$ )”' ”Ìl ÌI’” ” ”” ”2 4”5 6”ÌB ÌC“” ” ” ‘”  ‘” ’”  ” 
-””  ”( -”+ ”ÌT -”” ”+ -”. 4”2 8”” ”  ”! '”5 ;”” ”  "”# *”ÌK ÌR”” ” ”  )”, 5”” ” ” %”# ,•” ” ” ” #”" *‘”  !‘” #’”  $” $””  %”( %-”+ &”ÌP &)’” '”2 '4”” (”! (#”$ (0”5 (ÌA”” )”$ )&”' )2”. )9”” *” *” *&”> *ÌH”” +”# +%”& +3”3 +Ì@”” ,”' ,)”* ,3”7 ,Ì@“” -”% -'”& -(’”  /” /
-””  0”) 0.”, 1”ÌR 1*’” 2”4 26’” 3” 3”” 4” 4” 40”+ 4Ì@”” 5”" 5$”% 50”3 5>”” 6”# 6%”& 60”- 67”” 7”# 7%”& 70”- 77”” 8”% 8'”( 8.”1 87’” 9”$ 9&“” :” :	” :
-’”  <”
- <””  =”' =,”* >”ÌN >(’” ?”- ?/’” Ì@” Ì@’” ÌA” ÌA’” ÌB”" ÌB$“” ÌC” ÌC	” ÌC
-’”  ÌD” ÌD•”  ÌE”$ ÌE)”' ÌF”Ì{ ÌFÌX”Ì| ÌFÌY’”  ÌH” ÌH•”  ÌI”$ ÌI)”' ÌJ”Ì{ ÌJÌX”Ì| ÌJÌY’”  ÌL” ÌL•”  ÌM”' ÌM,”* ÌN”Ìv ÌNÌP”Ìw ÌNÌQ’”  ÌP”	 ÌP“”  ÌQ”+ ÌQ0”. ÌR’” ÌS”  ÌS ’”  ÌU”	 ÌU“”  ÌV”, ÌV1”/ ÌW’”" ÌX"”# ÌX#’”  ÌZ” ÌZ•”  Ì[”* Ì[/”- Ì\”Ì} Ì\ÌT”Ì~ Ì\ÌU’”  Ì^” Ì^“”  Ì_”% Ì_*”( Ì`’” Ìd” Ìd’”  Ìf” Ìf“”  Ìg”0 Ìg5”3 Ìh’” Ìk” ÌkÔrF–§version¤file§sources®sourcesContent¥names¨mappingsÀ‘À‘ÀÜ Q‘”    ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”  	 ‘”  
- ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”   ‘”    ‘”  ! ‘”  " ‘”  # ‘”  $ ‘”  % ‘”  & ‘”  ' ‘”  ( ‘”  ) ‘”  * ‘”  + ‘”  , ‘”  - ‘”  . ‘”  / ‘”  0 ‘”  1 ‘”  2 ‘”  3 ‘”  4 ‘”  5 ‘”  6 ‘”  7 ‘”  8 ‘”  9 ‘”  : ‘”  ; ‘”  < ‘”  = ‘”  > ‘”  ? ‘”  Ì@ ‘”  ÌA ‘”  ÌB ‘”  ÌC ‘”  ÌD ‘”  ÌE ‘”  ÌF ‘”  ÌG ‘”  ÌH ‘”  ÌI ‘”  ÌJ ‘”  ÌK ‘”  ÌL ‘”  ÌM ‘”  ÌN ‘”  ÌO ‘”  ÌP ÔrG’§missing¦pluginÃ¦genAbcÂÔ  ÔrH”²dynamicImportCache¹exportAllDeclarationCache»exportNamedDeclarationCache«importCache

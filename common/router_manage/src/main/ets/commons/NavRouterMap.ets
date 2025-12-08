@@ -31,6 +31,7 @@ export enum NavRouterMap {
 
   // order
   PAGE_ORDER_PREVIEW = 'PageOrderPreview',
+  PAGE_EDIT_REMARKS = 'PageEditRemarks',
 
   // mine
   ADD_FOOD_PAGE = 'AddFoodPage',

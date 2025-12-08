@@ -20,7 +20,7 @@ export default interface NavRouterInfo {
   stackName: string, // 路由栈名称
   url: NavRouterMap, // 需要跳转的路由名
   mode?: NavDestinationMode, // NavDestination类型
-  param?: Object, // 跳转传参
+  param?: Object | String, // 跳转传参
   animateSwitch?: AnimatedMap, // 跳转动画
 }
 

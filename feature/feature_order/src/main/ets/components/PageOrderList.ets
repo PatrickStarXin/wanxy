@@ -13,33 +13,44 @@
  * limitations under the License.
  */
 
-import { Logger, OrderType, PreferenceUtil } from 'common_utils';
+import DatabaseService, { Logger, OrderType, PreferenceUtil } from 'common_utils';
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
-import { getOrderStatusName, OrderDetail } from '../model/OrderInfo';
 import { FoodDetail } from 'feature_food';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { getOrderStatusName, OrderItem, OrderList,
+  OrderStatus } from 'common_utils/src/main/ets/viewmodel/OrdersViewModel';
 
 @Component
 export struct PageOrderList {
+  @State orders: OrderList[] = [];
   private context = getContext(this) as common.UIAbilityContext;
   private scroller: Scroller = new Scroller();
-  @State orderList: OrderDetail[] = []
+ // @State orderList: OrderDetail[] = []
   topRectHeight: string = AppStorage.get<number>('topRectHeight') + 'px';
 
   async aboutToAppear() {
-    let dataPreferences: preferences.Preferences | null = PreferenceUtil.getPreference(this.context, 'food.order')
-    let value = dataPreferences.getAllSync();
-    let allKeys = Object.keys(value);
-    Logger.info('getAll keys = ' + allKeys);
-    Logger.info("getAll object = " + JSON.stringify(value));
+    try {
+      await DatabaseService.createObjectiveRDB(this.context);
+      hilog.info(0x0000, 'PageOrderPreview', '数据库连接成功');
 
-    for (let i = 0; i < allKeys.length; i++) {
-      let key = allKeys[i]
-      let orderDetail: OrderDetail = JSON.parse(dataPreferences.getSync(key, '').toString())
-      this.orderList.push(orderDetail)
+      await DatabaseService.createOrdersTable();
+      hilog.info(0x0000, 'PageOrderPreview', '订单表创建成功');
+
+      await this.loadOrderInfo();
+    } catch (err) {
+      hilog.error(0x0000, 'PageOrderPreview', '获取上下文失败: ' + JSON.stringify(err));
     }
+  }
 
-    Logger.info("orderList = " + JSON.stringify(this.orderList));
+  async loadOrderInfo() {
+    try {
+      this.orders = await DatabaseService.queryOrderListByUser();
+      hilog.info(0x0000, 'loadFoodDataFromDB', `获取到食品数据: ${this.orders.length} 条`);
+
+    } catch (err) {
+      hilog.error(0x0000, 'PageOrderList', '预处理失败: ' + err);
+    }
   }
 
   build() {
@@ -50,70 +61,11 @@ export struct PageOrderList {
 
 
       List({ scroller: this.scroller }) {
-        ForEach(this.orderList, (detail: OrderDetail) => {
+        ForEach(this.orders, (order: OrderList) => {
           ListItem() {
-            Column() {
-
-              Row() {
-                if (detail.orderType === OrderType.TAKEOUT) {
-                  Text("送达地址: " + detail.takeOutAddress)
-                }
-                if (detail.orderType === OrderType.DINE_IN) {
-                  Text("下单店铺: " + detail.orderShop)
-                }
-                Text(getOrderStatusName(detail.orderStatus)).fontColor(Color.Gray).fontSize(12)
-              }.justifyContent(FlexAlign.SpaceBetween).height(30).width('100%').padding({ left: 10, right: 10 })
-
-              ForEach(detail.orderItem, (item: FoodDetail) => {
-                Row() {
-                  Image($r(item.pic)).height(40).width(40).margin({ left: 10 });
-                  Row() {
-                    Column() {
-                      Row() {
-                        Text(item.title);
-                      }.width('100%')
-
-                      Row() {
-                        Text(item.label).fontSize(12)
-                      }.width('100%');
-                    }.layoutWeight(1)
-
-                    Column() {
-                      Text('￥' + item.price)
-                      Text("共" + item.buyNum + "件")
-                    }.layoutWeight(1)
-                  }.height(40)
-                  .justifyContent(FlexAlign.Start)
-                  .padding({ top: 5, bottom: 5 })
-                  .margin({ left: 10 })
-                }
-                .width('100%')
-                .height(80)
-                .borderWidth({ top: 2 })
-                .borderColor($r("app.color.system_bg_white"))
-              }, (item: FoodDetail) => JSON.stringify(item.id))
-
-              Row() {
-                Text("下单时间：" + getFormatTime(detail.orderTime)).fontColor(Color.Gray).fontSize(12)
-                Text("总计：￥" + detail.price)
-              }
-              .width('100%')
-              .justifyContent(FlexAlign.SpaceBetween)
-              .margin({ bottom: 10 })
-              .height(30)
-              .padding({ left: 10, right: 10 })
-              .borderWidth({ top: 2 })
-              .borderColor($r("app.color.system_bg_white"))
-
-            }
-            .borderWidth(2)
-            .backgroundColor(Color.White)
-            .borderColor(Color.White)
-            .width('100%')
-            .margin({ bottom: 10 })
-            .padding(16)
+            this.buildOrderCard(order)
           }
-        }, (item: OrderDetail) => JSON.stringify(item.orderId))
+        }, (order: OrderList) => order.orderNo)  // 使用订单号作为key
       }
       .width('100%')
       .padding(10)
@@ -122,10 +74,131 @@ export struct PageOrderList {
     }.width('100%').height('100%').backgroundColor($r("app.color.system_bg_white")).padding({top: this.topRectHeight})
 
   }
+
+  @Builder
+  buildOrderCard(order: OrderList) {
+    Column() {
+      // 订单头部：店铺名和状态
+      Row() {
+        Text(order.storeName)
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .layoutWeight(1)
+
+        Text(getOrderStatusName(order.status))
+          .fontSize(12)
+          .fontColor(getStateColor(order.status))
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .backgroundColor(getStatusBackground(order.status))
+          .borderRadius(12)
+      }
+      .justifyContent(FlexAlign.SpaceBetween)
+      .width('100%')
+      .padding({ left: 12, right: 12, top: 12 })
+
+      // 订单商品列表
+      Column() {
+        ForEach(order.items, (item: OrderItem, index: number) => {
+          this.buildOrderItemRow(item, index)
+        }, (item: OrderItem) => JSON.stringify(item.foodId))
+      }
+      .margin({ top: 8 })
+
+      // 订单底部：备注、时间、总价
+      Column() {
+        // 备注
+        if (order.remarks && order.remarks.trim().length > 0) {
+          Row() {
+            Text("备注：" + order.remarks)
+              .fontSize(12)
+              .fontColor(Color.Gray)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+          .width('100%')
+          .margin({ bottom: 4 })
+        }
+
+        // 时间和总价
+        Row() {
+          Text("下单时间：" + getFormatTime(order.createTime))
+            .fontSize(12)
+            .fontColor(Color.Gray)
+
+          Text("总计：￥" + order.totalAmount)
+            .fontSize(16)
+            .fontColor(Color.Red)
+            .fontWeight(FontWeight.Medium)
+        }
+        .justifyContent(FlexAlign.SpaceBetween)
+        .width('100%')
+      }
+      .padding({ left: 12, right: 12, bottom: 12 })
+      .borderWidth({ top: 1 })
+      .borderColor(0xE0E0E0)
+      .margin({ top: 8 })
+    }
+    .borderRadius(8)
+    .backgroundColor(Color.White)
+    .margin({ bottom: 12 })
+    .shadow({ radius: 4, color: 0x1A000000, offsetX: 0, offsetY: 2 })
+  }
+
+
+  @Builder
+  buildOrderItemRow(item: OrderItem, index: number) {
+    Row() {
+      // 商品图片
+      Image(item.pic ? item.pic : $r("app.media.food_1"))
+        .width(50)
+        .height(50)
+        .borderRadius(4)
+        .objectFit(ImageFit.Cover)
+        .margin({ right: 12 })
+
+      // 商品信息
+      Column() {
+        Row() {
+          Text(item.title)
+            .fontSize(14)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+        }
+
+        Row() {
+          Text(item.label || "暂无标签")
+            .fontSize(12)
+            .fontColor(Color.Gray)
+        }
+        .margin({ top: 2 })
+      }
+      .layoutWeight(1)
+
+      // 单价和数量
+      Column() {
+        Text('￥' + item.price)
+          .fontSize(14)
+          .fontColor(Color.Red)
+
+        Text("×" + item.quantity)
+          .fontSize(12)
+          .fontColor(Color.Gray)
+          .margin({ top: 2 })
+      }
+      .alignItems(HorizontalAlign.End)
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+    .backgroundColor(index % 2 === 0 ? 0x10F5F5F5 : Color.Transparent)
+  }
+
 }
 
-function getFormatTime(timeStamp: string) {
-  let date = new Date(Number.parseInt(timeStamp))
+
+
+function getFormatTime(timeStamp: number) {
+  let date = new Date(timeStamp)
   return (
     [
       date.getFullYear(),
@@ -144,3 +217,48 @@ function getFormatTime(timeStamp: string) {
 function padTo2Digits(num: number) {
   return num.toString().padStart(2, '0');
 }
+
+function getStateColor(status: OrderStatus): ResourceColor {
+  switch (status) {
+    case OrderStatus.UN_PAY:
+      return Color.Red;
+    case OrderStatus.COMMITED:
+      return 0xFF9800; // 橙色
+    case OrderStatus.CANCELED:
+      return Color.Gray;
+    default:
+      return Color.Black;
+  }
+}
+
+function getStatusBackground(status: OrderStatus): ResourceColor {
+  switch (status) {
+    case OrderStatus.UN_PAY:
+      return 0x1AFF0000; // 浅红色背景
+    case OrderStatus.COMMITED:
+      return 0x1AFF9800; // 浅橙色背景
+    case OrderStatus.CANCELED:
+      return 0x1A9E9E9E; // 浅灰色背景
+    default:
+      return Color.Transparent;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
